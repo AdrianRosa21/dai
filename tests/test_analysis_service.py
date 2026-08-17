@@ -3,13 +3,17 @@ from __future__ import annotations
 import asyncio
 import unittest
 from io import BytesIO
+from unittest.mock import patch
 
 from PIL import Image
 
 from analysis_service import (
     DetectionCode,
     MockAnalysisService,
+    ModelResponse,
+    ViewPrediction,
     adapt_single_model_response,
+    create_analysis_service,
     present_model_response,
 )
 
@@ -34,10 +38,36 @@ class AnalysisServiceTests(unittest.TestCase):
         )
         self.assertEqual(response.detection, DetectionCode.POSSIBLE_POSTURAL_SIGNS)
 
+    def test_experimental_normal_predictions_are_not_presented_as_all_clear(self) -> None:
+        response = ModelResponse(
+            status="uncertain",
+            detection=DetectionCode.INCONCLUSIVE,
+            view_predictions=(
+                ViewPrediction("posterior", "sin patrón posterior destacado", 0.76, False),
+                ViewPrediction("lateral", "sin patrón lateral destacado", 0.69, False),
+            ),
+            engine="mediapipe-random-forest",
+        )
+
+        presentation = present_model_response(response)
+
+        self.assertEqual(presentation.tone, "neutral")
+        self.assertIn("no permiten", presentation.summary)
+        self.assertNotIn("No se observaron señales", presentation.title)
+
     def test_unknown_model_text_is_conservative(self) -> None:
         response = adapt_single_model_response("respuesta desconocida")
         self.assertEqual(response.detection, DetectionCode.INCONCLUSIVE)
         self.assertEqual(response.status, "retake")
+
+    def test_anormal_text_cannot_be_mistaken_for_normal(self) -> None:
+        for text in ("Postura anormal", "La postura no es normal"):
+            with self.subTest(text=text):
+                response = adapt_single_model_response(text)
+                self.assertEqual(
+                    response.detection,
+                    DetectionCode.POSSIBLE_POSTURAL_SIGNS,
+                )
 
     def test_presentation_contains_medical_disclaimer(self) -> None:
         response = asyncio.run(
@@ -65,6 +95,39 @@ class AnalysisServiceTests(unittest.TestCase):
             annotated_image=annotated,
         )
         self.assertEqual(response.annotated_image, annotated)
+
+    def test_real_presentation_is_marked_as_experimental(self) -> None:
+        response = ModelResponse(
+            status="ok",
+            detection=DetectionCode.POSSIBLE_POSTURAL_SIGNS,
+            view_predictions=(
+                ViewPrediction(
+                    view="posterior",
+                    display_label="posible asimetría posterior",
+                    model_score=0.82,
+                    flagged=True,
+                ),
+                ViewPrediction(
+                    view="lateral",
+                    display_label="sin patrón lateral destacado",
+                    model_score=0.71,
+                    flagged=False,
+                ),
+            ),
+            engine="mediapipe-random-forest",
+        )
+        presentation = present_model_response(response)
+        self.assertIn("modelos experimentales", presentation.disclaimer)
+        self.assertIn("coincidencia técnica 82%", presentation.reviewed_items[0])
+
+    def test_real_mode_is_default_and_mock_requires_explicit_configuration(self) -> None:
+        with patch.dict("os.environ", {}, clear=True):
+            real_service = create_analysis_service()
+        with patch.dict("os.environ", {"POSTURAIA_ANALYSIS_MODE": "mock"}, clear=True):
+            mock_service = create_analysis_service()
+
+        self.assertFalse(getattr(real_service, "is_simulated"))
+        self.assertTrue(getattr(mock_service, "is_simulated"))
 
 
 if __name__ == "__main__":

@@ -1,4 +1,5 @@
 .venv/
+.venv-modelo/
 .flet/
 __pycache__/
 *.pyc
