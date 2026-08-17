@@ -8,9 +8,9 @@ from pathlib import Path
 import flet as ft
 
 from analysis_service import (
-    MockAnalysisService,
     ModelResponse,
     ResultPresentation,
+    create_analysis_service,
     present_model_response,
 )
 from camera_capture import DEFAULT_COUNTDOWN_SECONDS, capture_photo
@@ -49,7 +49,7 @@ class PostureApp:
         self.page = page
         self.file_picker = ft.FilePicker()
         self.page.services.append(self.file_picker)
-        self.analyzer = MockAnalysisService()
+        self.analyzer = create_analysis_service()
 
         self.screen = "welcome"
         self.consent = False
@@ -61,6 +61,10 @@ class PostureApp:
 
     def start(self) -> None:
         self.render()
+
+    @property
+    def simulation_mode(self) -> bool:
+        return bool(getattr(self.analyzer, "is_simulated", False))
 
     def render(self) -> None:
         self.page.clean()
@@ -169,8 +173,12 @@ class PostureApp:
                     ft.Row(
                         controls=[
                             self._pill(
-                                "PROTOTIPO SIMULADO",
-                                ft.Icons.AUTO_AWESOME_ROUNDED,
+                                "PROTOTIPO SIMULADO"
+                                if self.simulation_mode
+                                else "MODELO IA LOCAL",
+                                ft.Icons.AUTO_AWESOME_ROUNDED
+                                if self.simulation_mode
+                                else ft.Icons.PSYCHOLOGY_ROUNDED,
                                 "#153B54",
                                 "#BCEEE3",
                             ),
@@ -517,6 +525,9 @@ class PostureApp:
                             label=(
                                 "Comprendo que esta herramienta es educativa, usa un "
                                 "resultado simulado y no ofrece un diagnóstico médico."
+                                if self.simulation_mode
+                                else "Comprendo que los modelos son experimentales, pueden "
+                                "equivocarse y no ofrecen un diagnóstico médico."
                             ),
                             value=self.consent,
                             active_color=TEAL,
@@ -841,7 +852,7 @@ class PostureApp:
                                 (
                                     "Fotografíe la espalda de forma recta y centrada."
                                     if view is ViewKind.POSTERIOR
-                                    else "Fotografíe el perfil derecho, de pie y sin girar el tronco."
+                                    else "Fotografíe el perfil izquierdo, de pie y sin girar el tronco."
                                 ),
                             ),
                             self._pill(
@@ -891,22 +902,28 @@ class PostureApp:
                 "Coloque la cámara a la altura media del tronco.",
                 "Incluya hombros, espalda, cintura y cadera.",
                 "Mantenga ambos brazos relajados a los lados.",
+                "Asegúrese de que aparezca una sola persona.",
                 "Use un fondo liso y evite prendas muy holgadas.",
             )
             note = (
-                "La aplicación solo confirma que el archivo es una imagen técnicamente "
-                "válida. La detección corporal llegará con el modelo del equipo."
+                "En el análisis, MediaPipe comprobará los puntos de hombros y caderas "
+                "antes de ejecutar el modelo posterior."
+                if not self.simulation_mode
+                else "En modo demostración solo se valida la calidad técnica de la imagen."
             )
         else:
             bullets = (
-                "Use preferiblemente el perfil derecho.",
+                "Use el perfil izquierdo, que corresponde al entrenamiento del modelo.",
                 "Mire al frente y mantenga la postura natural.",
-                "Incluya cabeza, hombros, tronco y cadera.",
+                "Incluya cabeza, hombros, tronco, cadera y rodillas.",
+                "Asegúrese de que aparezca una sola persona.",
                 "No incline ni gire el cuerpo hacia la cámara.",
             )
             note = (
-                "La vista lateral complementa la posterior y permite que el futuro "
-                "modelo compare características generales de la postura."
+                "El modelo local usa puntos de oreja, hombro, cadera y rodilla para "
+                "comparar características generales de la postura."
+                if not self.simulation_mode
+                else "La vista lateral completa el flujo de demostración."
             )
 
         return ft.Column(
@@ -1130,15 +1147,21 @@ class PostureApp:
                                 ft.Column(
                                     controls=[
                                         ft.Text(
-                                            "Análisis de demostración",
+                                            "Análisis de demostración"
+                                            if self.simulation_mode
+                                            else "Análisis con modelo local",
                                             size=14,
                                             weight=ft.FontWeight.BOLD,
                                             color=BLUE,
                                         ),
                                         ft.Text(
-                                            "El resultado se genera con un servicio simulado y "
-                                            "determinista. Después, su compañero podrá conectar "
-                                            "el modelo real sin cambiar este flujo.",
+                                            (
+                                                "El resultado se genera con un servicio simulado "
+                                                "y determinista."
+                                                if self.simulation_mode
+                                                else "MediaPipe extraerá landmarks y los dos modelos "
+                                                "Random Forest procesarán las vistas sin enviar las imágenes."
+                                            ),
                                             size=12,
                                             style=ft.TextStyle(height=1.4),
                                             color=NAVY_SOFT,
@@ -1160,7 +1183,9 @@ class PostureApp:
                                 style=button_style(),
                             ),
                             ft.FilledButton(
-                                "Iniciar análisis simulado",
+                                "Iniciar análisis simulado"
+                                if self.simulation_mode
+                                else "Analizar con IA local",
                                 icon=ft.Icons.IMAGE_SEARCH_ROUNDED,
                                 bgcolor=NAVY,
                                 color=ft.Colors.WHITE,
@@ -1287,8 +1312,18 @@ class PostureApp:
     def _analyzing_screen(self) -> ft.Control:
         stages = (
             ("Fotografías verificadas", True),
-            ("Preparando las dos vistas", True),
-            ("Generando orientación simulada", False),
+            (
+                "Preparando las dos vistas"
+                if self.simulation_mode
+                else "Extrayendo landmarks corporales",
+                True,
+            ),
+            (
+                "Generando orientación simulada"
+                if self.simulation_mode
+                else "Ejecutando los modelos locales",
+                False,
+            ),
         )
         return self._surface_card(
             ft.Column(
@@ -1336,8 +1371,12 @@ class PostureApp:
                         ),
                     ),
                     self._pill(
-                        "MODO SIMULACIÓN",
-                        ft.Icons.AUTO_AWESOME_ROUNDED,
+                        "MODO SIMULACIÓN"
+                        if self.simulation_mode
+                        else "MODELO IA LOCAL",
+                        ft.Icons.AUTO_AWESOME_ROUNDED
+                        if self.simulation_mode
+                        else ft.Icons.PSYCHOLOGY_ROUNDED,
                         BLUE_LIGHT,
                         BLUE,
                     ),
@@ -1354,12 +1393,27 @@ class PostureApp:
             return self._review_screen()
 
         presentation = self.presentation
+        response = self.model_response
+        is_demo = response is None or response.is_simulated
         tone = {
             "attention": (AMBER, AMBER_LIGHT, ft.Icons.MANAGE_SEARCH_ROUNDED),
             "calm": (SUCCESS, SUCCESS_LIGHT, ft.Icons.CHECK_CIRCLE_OUTLINED),
+            "neutral": (BLUE, BLUE_LIGHT, ft.Icons.INFO_OUTLINE_ROUNDED),
             "retry": (BLUE, BLUE_LIGHT, ft.Icons.REFRESH_ROUNDED),
         }
         accent, light, icon = tone[presentation.tone]
+        process_icon = {
+            "attention": ft.Icons.MANAGE_SEARCH_ROUNDED,
+            "calm": ft.Icons.CHECK_CIRCLE_ROUNDED,
+            "neutral": ft.Icons.INFO_OUTLINE_ROUNDED,
+            "retry": ft.Icons.INFO_OUTLINE_ROUNDED,
+        }[presentation.tone]
+        process_color = {
+            "attention": AMBER,
+            "calm": SUCCESS,
+            "neutral": BLUE,
+            "retry": BLUE,
+        }[presentation.tone]
 
         def new_evaluation(_: ft.Event[ft.Control]) -> None:
             self.reset()
@@ -1463,7 +1517,7 @@ class PostureApp:
                     *[
                         ft.Row(
                             controls=[
-                                ft.Icon(ft.Icons.CHECK_CIRCLE_ROUNDED, color=SUCCESS, size=20),
+                                ft.Icon(process_icon, color=process_color, size=20),
                                 ft.Text(item, size=12, color=TEXT, expand=True),
                             ],
                             vertical_alignment=ft.CrossAxisAlignment.START,
@@ -1502,11 +1556,17 @@ class PostureApp:
                         controls=[
                             self._title_block(
                                 "Resultado",
-                                "Orientación generada a partir del flujo de demostración.",
+                                "Orientación generada a partir del flujo de demostración."
+                                if is_demo
+                                else "Orientación generada por los modelos locales conectados.",
                             ),
                             self._pill(
-                                "RESPUESTA SIMULADA",
-                                ft.Icons.AUTO_AWESOME_ROUNDED,
+                                "RESPUESTA SIMULADA"
+                                if is_demo
+                                else "RESPUESTA DEL MODELO",
+                                ft.Icons.AUTO_AWESOME_ROUNDED
+                                if is_demo
+                                else ft.Icons.PSYCHOLOGY_ROUNDED,
                                 BLUE_LIGHT,
                                 BLUE,
                             ),
@@ -1647,14 +1707,17 @@ class PostureApp:
         title = (
             "Imagen posterior simulada del modelo"
             if is_demo
-            else "Imagen posterior procesada por el modelo"
+            else "Landmarks detectados en la vista posterior"
         )
-        badge = "SIMULACIÓN VISUAL" if is_demo else "SALIDA DEL MODELO"
+        badge = "SIMULACIÓN VISUAL" if is_demo else "GUÍA DE POSE"
         description = (
             "El prototipo dibuja guías ilustrativas sobre la foto posterior para "
             "demostrar cómo puede verse una imagen devuelta por la IA."
             if is_demo
-            else "Esta imagen fue devuelta por el servicio de análisis conectado."
+            else (
+                "MediaPipe dibujó los puntos corporales detectados sobre la fotografía. "
+                "La imagen ayuda a verificar la pose usada; no es una localización clínica."
+            )
         )
 
         return ft.Container(
@@ -1705,15 +1768,25 @@ class PostureApp:
                                 ft.Divider(color=BORDER),
                                 self._numbered_line(
                                     1,
-                                    "Actualmente usa la fotografía posterior ya validada.",
+                                    "Usa la fotografía posterior validada como base visual.",
                                 ),
                                 self._numbered_line(
                                     2,
-                                    "Los marcadores son fijos y no representan mediciones reales.",
+                                    (
+                                        "Los marcadores son fijos y no representan mediciones reales."
+                                        if is_demo
+                                        else "Los puntos y conexiones corresponden a landmarks "
+                                        "detectados por MediaPipe."
+                                    ),
                                 ),
                                 self._numbered_line(
                                     3,
-                                    "El modelo real solo debe devolver sus bytes de imagen en ModelResponse.",
+                                    (
+                                        "Esta imagen demuestra el contrato visual de la interfaz."
+                                        if is_demo
+                                        else "El Random Forest analiza características numéricas; "
+                                        "la guía visual solo evidencia la pose detectada."
+                                    ),
                                 ),
                                 ft.Container(
                                     padding=14,

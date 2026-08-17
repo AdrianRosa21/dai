@@ -12,5 +12,5 @@
   <path d="M171 246L166 280" stroke="#9AB1BF" stroke-width="10" stroke-linecap="round"/>
   <path d="M209 246L217 280" stroke="#9AB1BF" stroke-width="10" stroke-linecap="round"/>
   <path d="M115 106H252" stroke="#B8CAD5" stroke-width="2" stroke-dasharray="7 7"/>
-  <text x="180" y="292" text-anchor="middle" fill="#5E7080" font-family="Segoe UI, Arial" font-size="12">Perfil derecho y postura natural</text>
+  <text x="180" y="292" text-anchor="middle" fill="#5E7080" font-family="Segoe UI, Arial" font-size="12">Perfil izquierdo y postura natural</text>
 </svg>

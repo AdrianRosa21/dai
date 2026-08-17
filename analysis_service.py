@@ -1,7 +1,7 @@
-"""Contrato reemplazable para el modelo y presentación de sus respuestas.
+"""Contrato de análisis y presentación segura de sus respuestas.
 
-La interfaz consume un código simple, no texto médico libre. El compañero que
-integre el modelo puede sustituir MockAnalysisService sin modificar Flet.
+La interfaz consume un resultado normalizado y nunca muestra como diagnóstico
+las etiquetas internas de los modelos experimentales.
 """
 
 from __future__ import annotations
@@ -25,12 +25,28 @@ class DetectionCode(str, Enum):
 
 
 @dataclass(frozen=True)
+class ViewPrediction:
+    """Resultado no diagnóstico de una de las dos vistas."""
+
+    view: str
+    display_label: str
+    model_score: float
+    flagged: bool
+
+    @property
+    def view_title(self) -> str:
+        return "Vista posterior" if self.view == "posterior" else "Vista lateral"
+
+
+@dataclass(frozen=True)
 class ModelResponse:
     status: str
     detection: DetectionCode
     detail: str = ""
     is_simulated: bool = False
     annotated_image: bytes | None = None
+    view_predictions: tuple[ViewPrediction, ...] = ()
+    engine: str = "unknown"
 
 
 @dataclass(frozen=True)
@@ -166,6 +182,8 @@ def create_simulated_annotation(posterior: bytes) -> bytes | None:
 class MockAnalysisService:
     """Servicio determinista para demostrar el flujo mientras llega el modelo."""
 
+    is_simulated = True
+
     def __init__(self, scenario: str | None = None, delay_seconds: float = 1.25) -> None:
         configured = scenario or os.getenv(
             "POSTURAIA_DEMO_RESULT", DetectionCode.POSSIBLE_POSTURAL_SIGNS.value
@@ -183,6 +201,7 @@ class MockAnalysisService:
                 detection=DetectionCode.INCONCLUSIVE,
                 detail="Se necesitan las dos vistas antes de analizar.",
                 is_simulated=True,
+                engine="mock",
             )
 
         await asyncio.sleep(self.delay_seconds)
@@ -192,7 +211,28 @@ class MockAnalysisService:
             detail="Respuesta generada por el servicio local de demostración.",
             is_simulated=True,
             annotated_image=create_simulated_annotation(posterior),
+            engine="mock",
         )
+
+
+def create_analysis_service() -> AnalysisService:
+    """Crea el servicio configurado; el modelo real es el modo predeterminado.
+
+    La simulación nunca se activa silenciosamente. Solo puede solicitarse de
+    forma explícita con ``POSTURAIA_ANALYSIS_MODE=mock``.
+    """
+
+    mode = os.getenv("POSTURAIA_ANALYSIS_MODE", "real").strip().lower()
+    if mode in {"mock", "demo", "simulation", "simulacion"}:
+        return MockAnalysisService()
+    if mode not in {"real", "model", "modelo"}:
+        raise ValueError(
+            "POSTURAIA_ANALYSIS_MODE debe ser 'real' o 'mock'."
+        )
+
+    from real_analysis_service import BackProblemAnalysisService
+
+    return BackProblemAnalysisService()
 
 
 def adapt_single_model_response(
@@ -230,11 +270,25 @@ def adapt_single_model_response(
         if unicodedata.category(character) != "Mn"
     )
 
-    if "asimetr" in normalized or "posibles signos" in normalized:
-        code = DetectionCode.POSSIBLE_POSTURAL_SIGNS
-        status = "ok"
-    elif "sin signos" in normalized or "no se observaron" in normalized or "normal" in normalized:
+    negative_phrases = (
+        "sin signos",
+        "no se observaron",
+        "sin asimetr",
+        "sin patron",
+    )
+    positive_phrases = (
+        "asimetr",
+        "posibles signos",
+        "anormal",
+        "no es normal",
+        "problema postural",
+        "patron postural",
+    )
+    if any(phrase in normalized for phrase in negative_phrases) or normalized == "normal":
         code = DetectionCode.NO_EVIDENT_SIGNS
+        status = "ok"
+    elif any(phrase in normalized for phrase in positive_phrases):
+        code = DetectionCode.POSSIBLE_POSTURAL_SIGNS
         status = "ok"
     else:
         code = DetectionCode.INCONCLUSIVE
@@ -251,32 +305,50 @@ def adapt_single_model_response(
 def present_model_response(response: ModelResponse) -> ResultPresentation:
     """Convierte una detección única en mensajes claros y accionables."""
 
+    if response.view_predictions:
+        reviewed_items = tuple(
+            f"{prediction.view_title}: {prediction.display_label} · "
+            f"coincidencia técnica {prediction.model_score:.0%}"
+            for prediction in response.view_predictions
+        )
+    else:
+        reviewed_items = (
+            "Vista posterior preparada",
+            "Vista lateral preparada",
+            "Resultado preventivo generado",
+        )
+
+    if response.is_simulated:
+        disclaimer = (
+            "Este prototipo educativo utiliza una respuesta simulada. No ofrece "
+            "ningún diagnóstico médico."
+        )
+    else:
+        disclaimer = (
+            "Resultado generado por modelos experimentales con datos limitados. "
+            "La coincidencia técnica no es certeza clínica; el sistema puede "
+            "equivocarse y no ofrece ningún diagnóstico médico."
+        )
+
     if response.detection is DetectionCode.POSSIBLE_POSTURAL_SIGNS:
         return ResultPresentation(
             tone="attention",
             eyebrow="ORIENTACIÓN PREVENTIVA",
-            title="Se observaron posibles señales posturales",
+            title="El modelo señaló posibles patrones posturales",
             summary=(
-                "Se identificaron posibles signos de asimetría postural. "
+                "Los modelos experimentales señalaron posibles patrones posturales visibles. "
                 "Se recomienda realizar una evaluación con un profesional de la salud."
             ),
             explanation=(
                 "Este resultado sirve para orientar el siguiente paso. No confirma una "
-                "enfermedad ni identifica por sí solo la causa de una asimetría."
+                "enfermedad ni identifica por sí solo la causa del patrón señalado."
             ),
             recommendation=(
                 "Comparta sus inquietudes y, si lo considera conveniente, estas imágenes "
                 "con un profesional de la salud capacitado."
             ),
-            reviewed_items=(
-                "Vista posterior preparada",
-                "Vista lateral preparada",
-                "Resultado preventivo generado",
-            ),
-            disclaimer=(
-                "Este prototipo educativo utiliza una respuesta simulada. No ofrece "
-                "ningún diagnóstico médico."
-            ),
+            reviewed_items=reviewed_items,
+            disclaimer=disclaimer,
         )
 
     if response.detection is DetectionCode.NO_EVIDENT_SIGNS:
@@ -296,15 +368,30 @@ def present_model_response(response: ModelResponse) -> ResultPresentation:
                 "Si existe dolor, preocupación o un cambio visible de postura, consulte "
                 "a un profesional de la salud aunque este resultado sea orientativo."
             ),
-            reviewed_items=(
-                "Vista posterior preparada",
-                "Vista lateral preparada",
-                "Resultado preventivo generado",
+            reviewed_items=reviewed_items,
+            disclaimer=disclaimer,
+        )
+
+    if response.status == "uncertain" and response.view_predictions:
+        return ResultPresentation(
+            tone="neutral",
+            eyebrow="RESULTADO EXPERIMENTAL",
+            title="El modelo no destacó un patrón concluyente",
+            summary=(
+                "Los modelos no destacaron un patrón en estas vistas, pero sus limitaciones "
+                "no permiten interpretar este resultado como ausencia de un problema."
             ),
-            disclaimer=(
-                "Este prototipo educativo utiliza una respuesta simulada. No ofrece "
-                "ningún diagnóstico médico."
+            explanation=(
+                "La clasificación experimental fue procesada correctamente. El desempeño "
+                "medido de estos checkpoints es insuficiente para emitir una conclusión "
+                "tranquilizadora o clínica."
             ),
+            recommendation=(
+                "Si existe dolor, preocupación o un cambio visible de postura, consulte a "
+                "un profesional de la salud independientemente de este resultado."
+            ),
+            reviewed_items=reviewed_items,
+            disclaimer=disclaimer,
         )
 
     return ResultPresentation(
@@ -314,12 +401,12 @@ def present_model_response(response: ModelResponse) -> ResultPresentation:
         summary=(
             "No se logró obtener una respuesta confiable con las imágenes proporcionadas."
         ),
-        explanation=(
+        explanation=response.detail or (
             "Revise la iluminación, el enfoque y el encuadre de ambas vistas antes de "
             "intentarlo nuevamente."
         ),
         recommendation="Vuelva a la revisión y reemplace la imagen que necesite mejorar.",
-        reviewed_items=(
+        reviewed_items=reviewed_items if response.view_predictions else (
             "Vista posterior recibida",
             "Vista lateral recibida",
             "Orientación no generada",
