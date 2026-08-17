@@ -472,6 +472,12 @@ class BackProblemAnalysisService:
                     (MAX_PROCESSING_SIDE, MAX_PROCESSING_SIDE),
                     Image.Resampling.LANCZOS,
                 )
+                
+                # Pad to square to avoid MediaPipe aspect ratio distortion and NORM_RECT warnings
+                width, height = image.size
+                max_dim = max(width, height)
+                image = ImageOps.pad(image, (max_dim, max_dim), color=(0, 0, 0))
+                
                 return runtime.np.ascontiguousarray(image)
         except (OSError, ValueError) as error:
             raise ViewRejectedError(
