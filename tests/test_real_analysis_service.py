@@ -122,24 +122,14 @@ class FeatureContractTests(unittest.TestCase):
                 _verify_model_hash(changed_model)
 
 
-@unittest.skipUnless(
-    os.getenv("POSTURAIA_RUN_MODEL_TESTS") == "1",
-    "Prueba integral opcional; requiere MediaPipe y el dataset externo.",
-)
-class RealModelIntegrationTests(unittest.TestCase):
-    def test_real_service_rejects_images_without_a_person(self) -> None:
-        source = Path(
-            os.getenv(
-                "POSTURAIA_SOURCE_MODEL_DIR",
-                str(DEFAULT_SOURCE_MODEL_DIR),
-            )
-        )
+class BundledModelSmokeTests(unittest.TestCase):
+    def test_bundled_models_load_and_reject_an_image_without_a_person(self) -> None:
         image = Image.new("RGB", (720, 960), (205, 215, 225))
         buffer = BytesIO()
         image.save(buffer, format="JPEG", quality=90)
 
         response = asyncio.run(
-            BackProblemAnalysisService(model_dir=source).analyze(
+            BackProblemAnalysisService().analyze(
                 buffer.getvalue(),
                 buffer.getvalue(),
             )
@@ -149,6 +139,12 @@ class RealModelIntegrationTests(unittest.TestCase):
         self.assertEqual(response.detection, DetectionCode.INCONCLUSIVE)
         self.assertIn("No se detectó una persona", response.detail)
 
+
+@unittest.skipUnless(
+    os.getenv("POSTURAIA_RUN_MODEL_TESTS") == "1",
+    "Prueba integral opcional; requiere MediaPipe y el dataset externo.",
+)
+class RealModelIntegrationTests(unittest.TestCase):
     def test_real_models_process_a_dataset_pair(self) -> None:
         source = Path(
             os.getenv(
