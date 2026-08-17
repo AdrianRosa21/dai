@@ -1,0 +1,17 @@
+<svg width="360" height="300" viewBox="0 0 360 300" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <rect x="1" y="1" width="358" height="298" rx="24" fill="#F7FAFC"/>
+  <path d="M180 33C198 33 212 47 212 65C212 83 198 97 180 97C162 97 148 83 148 65C148 47 162 33 180 33Z" fill="#D6E5ED"/>
+  <path d="M130 122C138 101 157 92 180 92C203 92 222 101 230 122L249 206C253 226 238 244 218 244H142C122 244 107 226 111 206L130 122Z" fill="#EAF4FC" stroke="#1769AA" stroke-width="4"/>
+  <path d="M180 101V231" stroke="#0EA88A" stroke-width="5" stroke-linecap="round"/>
+  <circle cx="180" cy="121" r="5" fill="#0EA88A"/>
+  <circle cx="180" cy="147" r="5" fill="#0EA88A"/>
+  <circle cx="180" cy="173" r="5" fill="#0EA88A"/>
+  <circle cx="180" cy="199" r="5" fill="#0EA88A"/>
+  <circle cx="180" cy="225" r="5" fill="#0EA88A"/>
+  <path d="M129 126L92 215" stroke="#9AB1BF" stroke-width="8" stroke-linecap="round"/>
+  <path d="M231 126L268 215" stroke="#9AB1BF" stroke-width="8" stroke-linecap="round"/>
+  <path d="M151 244L145 279" stroke="#9AB1BF" stroke-width="10" stroke-linecap="round"/>
+  <path d="M209 244L215 279" stroke="#9AB1BF" stroke-width="10" stroke-linecap="round"/>
+  <path d="M107 108H253" stroke="#B8CAD5" stroke-width="2" stroke-dasharray="7 7"/>
+  <text x="180" y="292" text-anchor="middle" fill="#5E7080" font-family="Segoe UI, Arial" font-size="12">Vista posterior centrada</text>
+</svg>

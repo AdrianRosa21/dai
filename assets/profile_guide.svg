@@ -1,0 +1,16 @@
+<svg width="360" height="300" viewBox="0 0 360 300" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <rect x="1" y="1" width="358" height="298" rx="24" fill="#F7FAFC"/>
+  <path d="M196 35C216 35 231 50 231 69C231 85 220 98 205 102L194 116H168L173 97C158 91 149 79 149 64C149 48 162 35 179 35H196Z" fill="#D6E5ED"/>
+  <path d="M177 105C207 103 226 119 232 145L243 210C247 230 232 246 212 246H169C149 246 134 229 139 209L151 144C155 121 163 109 177 105Z" fill="#EAF4FC" stroke="#1769AA" stroke-width="4"/>
+  <path d="M181 109C193 133 190 152 183 170C176 190 178 211 191 233" stroke="#0EA88A" stroke-width="5" stroke-linecap="round"/>
+  <circle cx="182" cy="121" r="5" fill="#0EA88A"/>
+  <circle cx="187" cy="148" r="5" fill="#0EA88A"/>
+  <circle cx="181" cy="176" r="5" fill="#0EA88A"/>
+  <circle cx="181" cy="204" r="5" fill="#0EA88A"/>
+  <circle cx="191" cy="232" r="5" fill="#0EA88A"/>
+  <path d="M217 139L250 220" stroke="#9AB1BF" stroke-width="8" stroke-linecap="round"/>
+  <path d="M171 246L166 280" stroke="#9AB1BF" stroke-width="10" stroke-linecap="round"/>
+  <path d="M209 246L217 280" stroke="#9AB1BF" stroke-width="10" stroke-linecap="round"/>
+  <path d="M115 106H252" stroke="#B8CAD5" stroke-width="2" stroke-dasharray="7 7"/>
+  <text x="180" y="292" text-anchor="middle" fill="#5E7080" font-family="Segoe UI, Arial" font-size="12">Perfil derecho y postura natural</text>
+</svg>
